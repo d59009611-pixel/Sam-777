@@ -14,7 +14,7 @@ ENV VITE_SHOP_PHONE=${VITE_SHOP_PHONE}
 RUN npm run build -w @sam777/web
 
 # nginx без root (uid 101), слушает 8080
-FROM nginxinc/nginx-unprivileged:1.27-alpine
+FROM nginxinc/nginx-unprivileged:1.31-alpine
 COPY docker/nginx/nginx.conf /etc/nginx/nginx.conf
 COPY docker/nginx/security-headers.conf docker/nginx/locations.conf /etc/nginx/snippets/
 COPY docker/nginx/nginx-https.conf /etc/nginx/nginx-https.conf
