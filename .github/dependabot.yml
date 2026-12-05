@@ -1,0 +1,36 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+    open-pull-requests-limit: 10
+    groups:
+      dev-deps: { dependency-type: development, update-types: [minor, patch] }
+      prod-patch: { dependency-type: production, update-types: [patch] }
+    ignore:
+      # мажорные обновления — вручную, с прогоном всех тестов
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+  - package-ecosystem: docker
+    directory: /apps/api
+    schedule: { interval: weekly }
+    cooldown:
+      default-days: 7
+  - package-ecosystem: docker
+    directory: /apps/web
+    schedule: { interval: weekly }
+    cooldown:
+      default-days: 7
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule: { interval: weekly }
+    cooldown:
+      default-days: 7
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    cooldown:
+      default-days: 7

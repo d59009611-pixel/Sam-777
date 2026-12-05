@@ -1,0 +1,16 @@
+# HTTPS-режим (боевой сервер): docker compose -f docker-compose.yml -f docker-compose.https.yml up -d
+# Сертификаты Let's Encrypt выпускает certbot на хосте (webroot), см. docs/DEPLOY.md.
+# Требуется Docker Compose v2.24+ (тег !override).
+services:
+  web:
+    ports: !override
+      - "${HTTP_BIND_PUBLIC:-0.0.0.0}:80:8080"    # Let's Encrypt + редирект на HTTPS
+      - "${HTTP_BIND_PUBLIC:-0.0.0.0}:443:8443"   # сайт
+    volumes:
+      - ./docker/nginx/nginx-https.conf:/etc/nginx/nginx.conf:ro
+      - ${CERTS_DIR:-./certs}:/etc/nginx/certs:ro          # fullchain.pem, privkey.pem (копирует scripts/certbot-deploy-hook.sh)
+      - ${ACME_WEBROOT:-./certbot-webroot}:/var/www/certbot:ro
+      - ./docker/nginx/site-host.conf.template:/etc/nginx/templates/site-host.conf.template:ro
+    environment:
+      DOMAIN: ${DOMAIN:?укажите DOMAIN в .env (домен сайта без https://)}
+      NGINX_ENVSUBST_FILTER: ^DOMAIN$$

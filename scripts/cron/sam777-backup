@@ -1,0 +1,13 @@
+# /etc/cron.d/sam777-backup — ежедневный бэкап SAM 777 и еженедельная проверка восстановления.
+# Установка: sudo cp scripts/cron/sam777-backup /etc/cron.d/ && sudo chmod 644 /etc/cron.d/sam777-backup
+# Пути: проект в /opt/sam777, копии в /var/backups/sam777, ключ шифрования /root/.sam777-backup-key (chmod 600).
+# Время — часовой пояс сервера (для Asia/Tashkent: sudo timedatectl set-timezone Asia/Tashkent).
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+MAILTO=root
+
+# каждый день в 03:30 — копия БД и фото, хранение 14 дней
+30 3 * * * root cd /opt/sam777 && BACKUP_DIR=/var/backups/sam777 KEEP_DAYS=14 BACKUP_PASSPHRASE_FILE=/root/.sam777-backup-key ./scripts/backup.sh >> /var/log/sam777-backup.log 2>&1
+
+# по воскресеньям в 05:00 — восстановление последней копии во временную БД и сверка
+0 5 * * 0 root cd /opt/sam777 && BACKUP_DIR=/var/backups/sam777 BACKUP_PASSPHRASE_FILE=/root/.sam777-backup-key ./scripts/backup-verify.sh >> /var/log/sam777-backup.log 2>&1

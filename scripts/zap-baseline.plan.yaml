@@ -1,0 +1,30 @@
+# План OWASP ZAP (automation framework) ≈ zap-baseline: запросы к ключевым страницам и API, паук 1 мин, пассивный скан, отчёты.
+# Используется scripts/security-scan.sh без Docker: ZAP_JAR=/path/zap-2.17.1.jar (нужна Java 17+).
+env:
+  contexts:
+    - name: sam777
+      urls: ["__TARGET__"]
+      includePaths: ["__TARGET__.*"]
+  parameters: { failOnError: false, progressToStdout: true }
+jobs:
+  - type: passiveScan-config
+    parameters: { maxAlertsPerRule: 10, scanOnlyInScope: true }
+  - type: requestor
+    requests:
+      - { url: "__TARGET__/", method: GET }
+      - { url: "__TARGET__/catalog", method: GET }
+      - { url: "__TARGET__/admin/", method: GET }
+      - { url: "__TARGET__/api/health", method: GET }
+      - { url: "__TARGET__/api/products?page=1", method: GET }
+      - { url: "__TARGET__/api/categories", method: GET }
+      - { url: "__TARGET__/api/products/1", method: GET }
+      - { url: "__TARGET__/api/auth/me", method: GET }
+      - { url: "__TARGET__/robots.txt", method: GET }
+  - type: spider
+    parameters: { context: sam777, maxDuration: 1, maxDepth: 5 }
+  - type: passiveScan-wait
+    parameters: { maxDuration: 2 }
+  - type: report
+    parameters: { template: traditional-json, reportDir: __OUT__, reportFile: zap-baseline.json }
+  - type: report
+    parameters: { template: traditional-html, reportDir: __OUT__, reportFile: zap-baseline.html }

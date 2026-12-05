@@ -1,0 +1,15 @@
+**/node_modules
+**/dist
+**/coverage
+**/.env
+**/.env.*
+!.env.example
+.git
+.github
+reports
+apps/web/test-results
+apps/web/playwright-report
+*.log
+certs
+certbot-webroot
+backups

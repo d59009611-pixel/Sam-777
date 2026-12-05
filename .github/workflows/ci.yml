@@ -1,0 +1,149 @@
+name: CI
+
+on:
+  push: { branches: [main] }
+  pull_request:
+  schedule: [{ cron: '0 3 * * 1' }]   # еженедельно — свежие CVE в зависимостях и образах
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '20.19'
+
+jobs:
+  secrets:
+    name: Gitleaks (секреты в истории)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
+      - name: gitleaks detect
+        run: |
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.24.3 \
+            detect --source /repo --config /repo/.gitleaks.toml --redact --verbose --exit-code 1
+
+  build-test:
+    name: Typecheck · unit · e2e API · web · Playwright
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_USER: postgres, POSTGRES_PASSWORD: postgres, POSTGRES_DB: sam777_test }
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - name: Redis с паролем
+        run: docker run -d --name redis -p 6379:6379 redis:8-alpine redis-server --requirepass devredis
+      - name: Роли БД с минимальными правами (тот же скрипт, что в Docker)
+        env: { POSTGRES_USER: postgres, POSTGRES_DB: sam777_test, DB_OWNER_PASSWORD: ownerpass, DB_APP_PASSWORD: apppass }
+        run: sh docker/postgres/01-roles.sh
+      - run: npm ci
+      - run: npx prisma generate
+        working-directory: apps/api
+      - name: Typecheck (shared, api, web)
+        run: npm run typecheck
+      - name: Unit-тесты (shared, api, web)
+        run: npm test
+      - name: E2E/pentest API (Supertest, реальные PostgreSQL и Redis)
+        run: npm run test:e2e:api
+      - name: Сборка
+        run: npm run build
+      - name: Playwright — браузеры (Chromium, WebKit, Firefox)
+        run: npx playwright install --with-deps chromium webkit firefox
+        working-directory: apps/web
+      - name: Playwright — магазин (Chromium 400/Pixel 7/360, iPhone 14 WebKit, Firefox) и админка 1440 (Chromium, WebKit)
+        working-directory: apps/web
+        env:
+          NODE_ENV: development
+          PORT: '3000'
+          DATABASE_URL: postgresql://sam777_app:apppass@127.0.0.1:5432/sam777_test
+          OWNER_URL: postgresql://sam777_owner:ownerpass@127.0.0.1:5432/sam777_test
+          REDIS_URL: redis://:devredis@127.0.0.1:6379/2
+          JWT_ACCESS_SECRET: ci-only-access-0123456789abcdefghijklmnopqrstuvwxyz
+          PAYMENT_WEBHOOK_SECRET: ci-only-webhook-0123456789abcdefghijklmnopqrstuvwxyz
+          CORS_ORIGINS: http://localhost:4173
+          PUBLIC_URL: http://localhost:4173
+          COOKIE_SECURE: 'false'
+          PAYMENT_PROVIDER: stub
+          PAYMENT_STUB_UI: 'true'
+          UPLOAD_DIR: /tmp/sam777-uploads
+          ADMIN_PHONE: '+998900000777'
+          ADMIN_PASSWORD: ci-Admin-pass-2026!
+          E2E_ADMIN_PASSWORD: ci-Admin-pass-2026!
+          E2E_BASE_URL: http://localhost:4173
+          E2E_DEVICES: all
+          SEED_DEMO: 'true'
+        run: |
+          (cd ../api && DATABASE_URL=$OWNER_URL npx prisma migrate reset --force --skip-generate --skip-seed && DATABASE_URL=$OWNER_URL node dist/prisma/seed.js && node dist/prisma/create-admin.js)
+          (cd ../api && nohup node dist/src/main.js > /tmp/api.log 2>&1 &)
+          nohup npx vite preview --port 4173 --strictPort > /tmp/web.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:3000/api/health >/dev/null && curl -sf http://localhost:4173/ >/dev/null && break; sleep 1; done
+          npx playwright test
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: |
+            apps/web/playwright-report
+            apps/web/test-results
+            /tmp/api.log
+          retention-days: 7
+
+  audit:
+    name: npm audit (prod, high+)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm audit --omit=dev --audit-level=high
+
+  semgrep:
+    name: Semgrep SAST
+    runs-on: ubuntu-24.04
+    container: { image: 'semgrep/semgrep:latest' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: >
+          semgrep scan --error --metrics=off
+          --config p/owasp-top-ten --config p/typescript --config p/nodejsscan --config p/react
+          --config .semgrep.yml
+          --exclude node_modules --exclude dist --exclude '*.spec.ts' --exclude '*.test.ts' --exclude '*.test.tsx' --exclude e2e
+
+  trivy:
+    name: Trivy (зависимости, конфиги, образы)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Trivy fs — уязвимости, секреты, мисконфигурации Dockerfile/compose
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scanners: vuln,secret,misconfig
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          skip-dirs: node_modules
+      - name: Сборка образов
+        run: |
+          docker build -f apps/api/Dockerfile --target runtime -t sam777-api:ci .
+          docker build -f apps/web/Dockerfile -t sam777-web:ci .
+      - name: Trivy image — API
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with: { image-ref: 'sam777-api:ci', severity: 'HIGH,CRITICAL', ignore-unfixed: true, exit-code: '1' }
+      - name: Trivy image — web/nginx
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with: { image-ref: 'sam777-web:ci', severity: 'HIGH,CRITICAL', ignore-unfixed: true, exit-code: '1' }

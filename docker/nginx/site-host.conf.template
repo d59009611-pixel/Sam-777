@@ -1,0 +1,3 @@
+# Шаблон: entrypoint образа nginx подставляет ${DOMAIN} из окружения и пишет /etc/nginx/conf.d/site-host.conf.
+# Редирект на HTTPS идёт на этот фиксированный домен, а не на присланный клиентом Host (защита от подмены Host).
+map $scheme $site_host { default "${DOMAIN}"; }

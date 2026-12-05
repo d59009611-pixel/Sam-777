@@ -1,0 +1,27 @@
+{
+  "name": "sam777",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=20.11"
+  },
+  "scripts": {
+    "build:shared": "npm run build -w @sam777/shared",
+    "build": "npm run build:shared && npm run build -w @sam777/api && npm run build -w @sam777/web",
+    "dev:api": "npm run start:dev -w @sam777/api",
+    "dev:web": "npm run dev -w @sam777/web",
+    "typecheck": "npm run build:shared && npm run typecheck -w @sam777/api && npm run typecheck -w @sam777/web",
+    "test": "npm run test -w @sam777/shared && npm run test -w @sam777/api && npm run test -w @sam777/web",
+    "test:e2e:api": "npm run test:e2e -w @sam777/api",
+    "test:e2e:web": "npm run test:e2e -w @sam777/web",
+    "up": "bash scripts/up.sh",
+    "security:scan": "bash scripts/security-scan.sh"
+  },
+  "overrides": {
+    "effect": "^3.22.1"
+  }
+}

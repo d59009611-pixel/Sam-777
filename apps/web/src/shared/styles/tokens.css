@@ -1,0 +1,95 @@
+/*
+ * SAM 777 — дизайн-токены. ЕДИНСТВЕННОЕ место, где задаются цвета, шрифты, радиусы и отступы.
+ * Значения сняты с макетов (STORE · Mobile 400, ADMIN · Panel 1440). Остальные CSS используют только var(--…).
+ */
+:root {
+  /* Цвета */
+  --c-bg: #0C0E0F;
+  --c-bg-deep: #08090A;
+  --c-surface: #171B1D;
+  --c-surface-2: #1D2225;
+  --c-input: #111416;
+  --c-border: #2A3033;
+  --c-border-strong: #343A3D;
+  --c-text: #F1F1EA;
+  --c-text-2: #C9CBC6;
+  --c-muted: #8D9294;
+  --c-muted-2: #7B7F81;
+  --c-accent: #DFFF80;
+  --c-accent-2: #C1DD2F;
+  --c-accent-ink: #0C0E0F;
+  --c-cream: #F1F1EA;
+  --c-disabled: #252C27;
+  --c-disabled-ink: #8D9294;
+  --c-error: #F2A191;
+  --c-success: #DFFF80;
+  --c-overlay: rgba(8, 9, 10, 0.72);
+  --c-photo-bg: #E9EAE6;
+  --c-shadow: rgba(0, 0, 0, 0.45);
+  /* Светлая шапка с поиском и тёмное меню (PDF макета, стр. 5/9 и 18) */
+  --c-light: #F2F2F2;
+  --c-light-hover: #E4E4E4;
+  --c-light-ink: #2E2E2E;
+  --c-light-muted: #767676;
+  --c-black: #000000;
+  --c-white: #FFFFFF;
+
+  /* Шрифты */
+  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+  --fs-overline: 11px;
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-md: 14px;
+  --fs-base: 15px;
+  --fs-lg: 17px;
+  --fs-xl: 20px;
+  --fs-h3: 22px;
+  --fs-h2: 28px;
+  --fs-h1: 32px;
+  --fs-hero: 34px;
+  --fs-admin-h1: 34px;
+  --fs-kpi: 28px;
+  --lh-tight: 1.15;
+  --lh-base: 1.45;
+  --ls-overline: 0.12em;
+  --ls-brand: 0.28em;
+
+  /* Отступы (шкала 4px) */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-7: 28px;
+  --sp-8: 32px;
+  --sp-10: 40px;
+  --sp-12: 48px;
+  --sp-16: 64px;
+  --page-x: 22px;
+
+  /* Радиусы */
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-card: 14px;
+  --r-lg: 18px;
+  --r-pill: 999px;
+
+  /* Размеры */
+  --mobile-w: 400px;
+  --content-w: 1200px;
+  --admin-w: 1440px;
+  --admin-sidebar: 200px;
+  --control-h: 46px;
+  --btn-h: 48px;
+  --tabbar-h: 62px;
+  --header-h: 64px;
+
+  /* Анимация */
+  --t-fast: 120ms ease;
+  --t-base: 200ms ease;
+}

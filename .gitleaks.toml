@@ -1,0 +1,12 @@
+# gitleaks: стандартные правила + исключение тестовых фикстур (одноразовые пароли тестовых пользователей e2e).
+# Проверка: gitleaks dir . --config .gitleaks.toml   |   по истории: gitleaks git . --config .gitleaks.toml
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Тестовые пароли e2e/unit, не секреты"
+paths = [
+  '''apps/api/test/.*\.ts$''',
+  '''apps/.*\.(spec|test)\.tsx?$''',
+  '''apps/web/e2e/.*\.ts$''',
+]

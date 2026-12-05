@@ -1,0 +1,226 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum ProductStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum ProductBadge {
+  NONE
+  HIT
+  NEW
+}
+
+enum OrderStatus {
+  NEW
+  ASSEMBLING
+  DELIVERING
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  CASH
+  ONLINE
+}
+
+enum PaymentStatus {
+  NOT_REQUIRED
+  PENDING
+  PAID
+  FAILED
+}
+
+enum StockMovementType {
+  INITIAL
+  ORDER
+  CANCEL
+  RECEIPT
+  ADJUST
+}
+
+model User {
+  id            String         @id @default(uuid()) @db.Uuid
+  phone         String         @unique @db.VarChar(16)
+  name          String         @db.VarChar(60)
+  passwordHash  String
+  role          Role           @default(USER)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  orders        Order[]
+  refreshTokens RefreshToken[]
+}
+
+model RefreshToken {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @db.Uuid
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  familyId     String    @db.Uuid
+  tokenHash    String    @unique @db.Char(64)
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  replacedById String?   @db.Uuid
+  ip           String?   @db.VarChar(64)
+  userAgent    String?   @db.VarChar(256)
+  createdAt    DateTime  @default(now())
+
+  @@index([familyId])
+  @@index([userId])
+}
+
+model Category {
+  id        Int       @id @default(autoincrement())
+  name      String    @unique @db.VarChar(60)
+  slug      String    @unique @db.VarChar(60)
+  sortOrder Int       @default(0)
+  createdAt DateTime  @default(now())
+  products  Product[]
+}
+
+model Product {
+  id              Int             @id @default(autoincrement())
+  sku             String          @unique @db.VarChar(16)
+  name            String          @db.VarChar(120)
+  specs           String          @default("") @db.VarChar(120)
+  description     String          @default("") @db.VarChar(2000)
+  categoryId      Int
+  category        Category        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  price           Int
+  discountPercent Int             @default(0)
+  finalPrice      Int
+  stock           Int             @default(0)
+  minStock        Int             @default(5)
+  status          ProductStatus   @default(DRAFT)
+  badge           ProductBadge    @default(NONE)
+  imageKey        String?         @db.VarChar(64)
+  /// ИКПУ (MXIK) — 17 цифр по справочнику tasnif.soliq.uz, нужен для фискального чека
+  ikpu            String?         @db.VarChar(17)
+  /// код единицы измерения / упаковки из того же справочника
+  packageCode     String?         @db.VarChar(20)
+  soldCount       Int             @default(0)
+  deletedAt       DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  orderItems      OrderItem[]
+  movements       StockMovement[]
+
+  @@index([status, categoryId])
+  @@index([finalPrice])
+  // поиск ILIKE '%…%' (миграция 20261201000000_search_trgm, расширение pg_trgm)
+  @@index([name(ops: raw("gin_trgm_ops"))], map: "Product_name_trgm_idx", type: Gin)
+  @@index([sku(ops: raw("gin_trgm_ops"))], map: "Product_sku_trgm_idx", type: Gin)
+  @@index([specs(ops: raw("gin_trgm_ops"))], map: "Product_specs_trgm_idx", type: Gin)
+}
+
+model Order {
+  id             String        @id @default(uuid()) @db.Uuid
+  number         Int           @unique @default(autoincrement())
+  userId         String        @db.Uuid
+  user           User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  status         OrderStatus   @default(NEW)
+  customerName   String        @db.VarChar(60)
+  phone          String        @db.VarChar(16)
+  city           String        @db.VarChar(60)
+  address        String        @db.VarChar(200)
+  comment        String        @default("") @db.VarChar(500)
+  paymentMethod  PaymentMethod
+  paymentStatus  PaymentStatus @default(NOT_REQUIRED)
+  itemsTotal     Int
+  deliveryFee    Int
+  total          Int
+  idempotencyKey String        @db.VarChar(64)
+  requestHash    String        @db.Char(64)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  items          OrderItem[]
+  payments       Payment[]
+
+  @@unique([userId, idempotencyKey])
+  @@index([status, createdAt])
+  @@index([createdAt])
+}
+
+model OrderItem {
+  id              Int     @id @default(autoincrement())
+  orderId         String  @db.Uuid
+  order           Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId       Int
+  product         Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  sku             String  @db.VarChar(16)
+  name            String  @db.VarChar(120)
+  /// снимок фискальных кодов на момент заказа (для чека и возврата)
+  ikpu            String? @db.VarChar(17)
+  packageCode     String? @db.VarChar(20)
+  unitPrice       Int
+  discountPercent Int
+  finalUnitPrice  Int
+  quantity        Int
+  lineTotal       Int
+
+  @@index([orderId])
+}
+
+model Payment {
+  id         String        @id @default(uuid()) @db.Uuid
+  orderId    String        @db.Uuid
+  order      Order         @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  provider   String        @db.VarChar(20)
+  externalId String        @unique @db.VarChar(64)
+  amount     Int
+  status     PaymentStatus @default(PENDING)
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+}
+
+model PaymentEvent {
+  id          Int      @id @default(autoincrement())
+  provider    String   @db.VarChar(20)
+  eventId     String   @db.VarChar(64)
+  externalId  String   @db.VarChar(64)
+  status      String   @db.VarChar(20)
+  processedAt DateTime @default(now())
+
+  @@unique([provider, eventId])
+}
+
+model StockMovement {
+  id         Int               @id @default(autoincrement())
+  productId  Int
+  product    Product           @relation(fields: [productId], references: [id], onDelete: Restrict)
+  type       StockMovementType
+  delta      Int
+  stockAfter Int
+  reason     String            @default("") @db.VarChar(200)
+  orderId    String?           @db.Uuid
+  actorId    String?           @db.Uuid
+  createdAt  DateTime          @default(now())
+
+  @@index([productId, createdAt])
+}
+
+model AuditLog {
+  id        BigInt   @id @default(autoincrement())
+  actorId   String?  @db.Uuid
+  action    String   @db.VarChar(64)
+  entity    String   @db.VarChar(32)
+  entityId  String?  @db.VarChar(64)
+  meta      Json?
+  ip        String?  @db.VarChar(64)
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([actorId])
+}

@@ -1,0 +1,44 @@
+rules:
+  - id: sam777-no-raw-unsafe
+    languages: [typescript]
+    severity: ERROR
+    message: "$queryRawUnsafe/$executeRawUnsafe запрещены — только Prisma.sql с параметрами (SQLi)."
+    pattern-either:
+      - pattern: $X.$queryRawUnsafe(...)
+      - pattern: $X.$executeRawUnsafe(...)
+  - id: sam777-no-dangerous-html
+    languages: [typescript]
+    severity: ERROR
+    message: "Запрещён вывод HTML в обход React (XSS)."
+    pattern-either:
+      - pattern: <$EL dangerouslySetInnerHTML={...} />
+      - pattern: $E.innerHTML = $V
+      - pattern: $E.outerHTML = $V
+      - pattern: document.write(...)
+  - id: sam777-no-eval
+    languages: [typescript]
+    severity: ERROR
+    message: "eval/new Function запрещены."
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: new Function(...)
+  - id: sam777-no-token-in-storage
+    languages: [typescript]
+    severity: ERROR
+    message: "Токены не хранятся в localStorage/sessionStorage — только в памяти (access) и httpOnly cookie (refresh)."
+    patterns:
+      - pattern-either:
+          - pattern: localStorage.setItem($K, ...)
+          - pattern: sessionStorage.setItem($K, ...)
+      - metavariable-regex: { metavariable: $K, regex: '(?i).*(token|jwt|refresh|access).*' }
+  - id: sam777-no-log-secrets
+    languages: [typescript]
+    severity: ERROR
+    message: "Не логируйте пароли/токены."
+    patterns:
+      - pattern-either:
+          - pattern: console.$F(..., $X, ...)
+          - pattern: $L.info(..., $X, ...)
+          - pattern: $L.warn(..., $X, ...)
+          - pattern: $L.error(..., $X, ...)
+      - metavariable-regex: { metavariable: $X, regex: '(?i)^(password|passwordHash|token|refreshToken|accessToken|secret)$' }

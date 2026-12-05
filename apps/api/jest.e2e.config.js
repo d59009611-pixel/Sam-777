@@ -1,0 +1,1 @@
+module.exports = { testEnvironment: 'node', rootDir: '.', testRegex: 'test/.*\\.e2e-spec\\.ts$', globalSetup: '<rootDir>/test/global-setup.ts', setupFiles: ['<rootDir>/test/setup-env.ts'], testTimeout: 90000, moduleFileExtensions: ['ts','js','json'], transform: { '^.+\\.ts$': ['ts-jest', { isolatedModules: true, diagnostics: false }] } };
