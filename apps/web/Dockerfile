@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 # Контекст сборки — корень монорепозитория: docker build -f apps/web/Dockerfile .
-FROM node:20.19-alpine3.21 AS build
+FROM node:25.2-alpine3.21 AS build
 WORKDIR /app
 COPY package.json package-lock.json tsconfig.base.json ./
 COPY packages/shared/package.json packages/shared/
