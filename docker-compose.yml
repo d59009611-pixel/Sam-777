@@ -31,7 +31,7 @@ services:
 
   redis:
     <<: *hardening
-    image: redis:7.4-alpine
+    image: redis:8.0-alpine
     command: >
       redis-server --requirepass ${REDIS_PASSWORD:?} --appendonly yes --protected-mode yes
       --rename-command FLUSHALL "" --rename-command FLUSHDB "" --rename-command CONFIG "" --rename-command DEBUG ""
